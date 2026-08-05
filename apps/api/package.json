@@ -11,12 +11,19 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:reset": "prisma migrate reset --force",
-    "seed": "tsx src/db/seed.ts"
+    "seed": "tsx src/db/seed.ts",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/src/server.js"
   },
   "dependencies": {
     "@beacon/shared": "workspace:*",
+    "@fastify/cors": "^11.3.0",
+    "@octokit/plugin-retry": "^8.1.1",
+    "@octokit/plugin-throttling": "^11.0.5",
+    "@octokit/rest": "^22.0.1",
     "@prisma/adapter-better-sqlite3": "^7.9.1",
     "@prisma/client": "^7.9.1",
+    "fastify": "^5.11.2",
     "zod": "^4.4.3"
   },
   "devDependencies": {
