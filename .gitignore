@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# build output
+dist/
+build/
+*.tsbuildinfo
+
+# secrets and local config
+.env
+.env.*
+!.env.example
+
+# database (SQLite file, never committed)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# local artifacts
+coverage/
+.eval-out/
+*.log
+
+# editor and os
+.DS_Store
+.idea/
+.vscode/
