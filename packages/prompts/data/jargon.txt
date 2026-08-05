@@ -1,0 +1,86 @@
+# Technical terms a non-technical reader would not be expected to know.
+#
+# The digest is allowed to name a service or a system. It is not allowed to
+# describe one using vocabulary that only an engineer parses. A term belongs here
+# if a competent founder, salesperson, or support agent would have to ask what it
+# means.
+#
+# Lines beginning with # are comments. One term per line, lowercase.
+# Multi-word terms are matched against the raw text.
+
+idempotent
+idempotency
+backpressure
+latency
+throughput
+orchestration
+orchestrator
+refactor
+refactoring
+deprecate
+deprecated
+regression
+schema
+endpoint
+payload
+middleware
+serialization
+deserialization
+concurrency
+mutex
+race condition
+memory leak
+stack trace
+null pointer
+segfault
+cache invalidation
+sharding
+replication lag
+eventual consistency
+circuit breaker
+rate limiting
+load balancer
+reverse proxy
+container
+kubernetes
+docker
+webhook
+api
+sdk
+cli
+crud
+orm
+migration
+rollback
+canary
+feature flag
+blue-green
+observability
+telemetry
+instrumentation
+tracing
+span
+percentile
+p99
+sla
+slo
+error budget
+technical debt
+tech debt
+code smell
+monolith
+microservice
+event loop
+thread pool
+garbage collection
+heap
+runtime
+compile
+build pipeline
+continuous integration
+merge conflict
+pull request
+commit
+branch
+repository
+codebase

@@ -110,6 +110,46 @@ jobs:
       # the language boundary fails here rather than in production.
       - run: pytest -q
 
+  eval:
+    name: prompt evaluation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: pnpm install --frozen-lockfile
+      - run: pip install -e ".[dev]"
+        working-directory: services/scoring
+
+      # The deterministic metrics live in the scoring service, so it has to be
+      # up before the harness can compute anything.
+      - name: start the scoring service
+        run: |
+          uvicorn beacon_scoring.app:app --host 127.0.0.1 --port 8000 &
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8000/health && break
+            sleep 1
+          done
+        working-directory: services/scoring
+
+      # `pnpm eval` replays recorded generations: no API key, no variance. It
+      # cannot run before a human has recorded them with `pnpm eval --record`,
+      # and the step says so out loud rather than passing silently.
+      - name: replay recorded generations
+        run: |
+          if [ -z "$(ls -A packages/prompts/fixtures/generations 2>/dev/null)" ]; then
+            echo "::warning::No recorded generations. The eval suite is not gating this PR."
+            echo "Run 'pnpm eval --record' with ANTHROPIC_API_KEY to create them."
+            exit 0
+          fi
+          pnpm eval
+
   secret-scan:
     name: secret scan
     runs-on: ubuntu-latest

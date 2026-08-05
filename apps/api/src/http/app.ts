@@ -1,4 +1,8 @@
 import {
+  Audience,
+  CreateDigestInputSchema,
+  DigestSectionKey,
+  EditSectionInputSchema,
   PaginationInputSchema,
   SignalEstimateInputSchema,
   SignalFilterSchema,
@@ -17,7 +21,11 @@ import { replayDeadLetter, runSync, ingestOne } from '../ingest/pipeline.js'
 import type { Clock } from '../lib/clock.js'
 import { systemClock } from '../lib/clock.js'
 import { definedOnly } from '../lib/defined.js'
+import { parseStringArrayColumn } from '../db/json.js'
+import { createModelClient, type ModelClient } from '@beacon/prompts'
+import { generateDigest, regenerateSection, translateSignal } from '../digest/service.js'
 import { createScoringClient, toScoreRequestItem, type ScoringClient } from '../scoring/client.js'
+import { openSse, streamGuarded } from './sse.js'
 import type { SignalSource } from '../sources/types.js'
 import { ApiError, badRequest, fromZod, notFound, sendProblem, unauthorized } from './problem.js'
 import { toDeadLetter, toSignal, toSyncRun } from './serialize.js'
@@ -29,6 +37,8 @@ export type AppDeps = {
   clock?: Clock
   /** Injectable so tests can drive the engine without a running Python service. */
   scoring?: ScoringClient
+  /** Injectable so tests never call a real model. */
+  model?: ModelClient
 }
 
 const VERSION = '0.1.0'
@@ -36,6 +46,19 @@ const VERSION = '0.1.0'
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const clock = deps.clock ?? systemClock
   const scoring = deps.scoring ?? createScoringClient(deps.config.SCORING_URL)
+
+  // Built lazily: the whole stack must run with no key, and only the digest and
+  // translate routes actually need one.
+  const modelClient = (): ModelClient => {
+    if (deps.model !== undefined) return deps.model
+    if (deps.config.ANTHROPIC_API_KEY === '') {
+      throw badRequest(
+        'ANTHROPIC_API_KEY is not set, so digests cannot be generated. ' +
+          'Everything else in Beacon runs without it.',
+      )
+    }
+    return createModelClient(deps.config.ANTHROPIC_API_KEY, deps.config.ANTHROPIC_MODEL)
+  }
   const app = Fastify({ logger: false })
 
   await app.register(cors, { origin: true })
@@ -316,6 +339,147 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return { ...(comparison as object), signalA: toSignal(rowA), signalB: toSignal(rowB) }
   })
 
+  // --- digests ---------------------------------------------------------------
+
+  app.post('/digests', async (request, reply) => {
+    const input = CreateDigestInputSchema.parse(request.body)
+    const model = modelClient()
+
+    const writer = openSse(reply)
+    await streamGuarded(writer, async (sse) => {
+      sse.send('start', { id: 'pending', promptVersion: input.promptVersion ?? 'v3' })
+
+      const id = await generateDigest({
+        db: deps.db,
+        model,
+        promptVersion: input.promptVersion ?? 'v3',
+        modelName: deps.config.ANTHROPIC_MODEL,
+        periodStart: new Date(input.periodStart),
+        periodEnd: new Date(input.periodEnd),
+        now: clock.now(),
+        onToken: (text) => sse.send('token', { text }),
+      })
+
+      sse.done({ id, usage: null })
+    })
+
+    return reply
+  })
+
+  app.get('/digests', async (request) => {
+    const { limit } = PaginationInputSchema.parse(request.query)
+    const rows = await deps.db.digest.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      include: { sections: { orderBy: { order: 'asc' } } },
+    })
+    return { items: rows.map(toDigest), nextCursor: null }
+  })
+
+  app.get('/digests/:id', async (request) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const row = await deps.db.digest.findUnique({
+      where: { id },
+      include: { sections: { orderBy: { order: 'asc' } } },
+    })
+    if (row === null) throw notFound(`Digest ${id}`)
+    return toDigest(row)
+  })
+
+  app.patch('/digests/:id/sections/:key', async (request) => {
+    const { id, key } = z.object({ id: z.string(), key: DigestSectionKey }).parse(request.params)
+    const input = EditSectionInputSchema.parse(request.body)
+
+    const existing = await deps.db.digestSection.findUnique({
+      where: { digestId_key: { digestId: id, key } },
+    })
+    if (existing === null) throw notFound(`Section ${key} of digest ${id}`)
+
+    const row = await deps.db.digestSection.update({
+      where: { digestId_key: { digestId: id, key } },
+      data: {
+        ...(input.heading === undefined ? {} : { heading: input.heading }),
+        body: input.body,
+        // Marked so regenerating a neighbouring section does not silently
+        // discard this edit without the composer being able to warn.
+        editedByHuman: true,
+      },
+    })
+    return toSection(row)
+  })
+
+  app.post('/digests/:id/sections/:key/regenerate', async (request, reply) => {
+    const { id, key } = z.object({ id: z.string(), key: DigestSectionKey }).parse(request.params)
+    const model = modelClient()
+
+    const writer = openSse(reply)
+    await streamGuarded(writer, async (sse) => {
+      sse.send('start', { id })
+      const body = await regenerateSection({
+        db: deps.db,
+        model,
+        digestId: id,
+        sectionKey: key,
+        now: clock.now(),
+        onToken: (text) => sse.send('token', { sectionKey: key, text }),
+      })
+      sse.send('section', { sectionKey: key, heading: key, body, signalIds: [] })
+      sse.done({ id, usage: null })
+    })
+
+    return reply
+  })
+
+  app.post('/translate', async (request, reply) => {
+    const { signalId, audience } = z
+      .object({ signalId: z.string(), audience: Audience })
+      .parse(request.body)
+
+    const signal = await deps.db.signal.findUnique({ where: { id: signalId } })
+    if (signal === null) throw notFound(`Signal ${signalId}`)
+    const model = modelClient()
+
+    const writer = openSse(reply)
+    await streamGuarded(writer, async (sse) => {
+      sse.send('start', { id: signalId })
+      await translateSignal(model, signal, audience, (text) => sse.send('token', { text }))
+      sse.done({ id: signalId, usage: null })
+    })
+
+    return reply
+  })
+
+  app.get('/evals', async (request) => {
+    const { limit } = PaginationInputSchema.parse(request.query)
+    const rows = await deps.db.evalRun.findMany({
+      orderBy: { startedAt: 'desc' },
+      take: limit,
+      include: { cases: true },
+    })
+    return {
+      items: rows.map((run) => ({
+        id: run.id,
+        promptVersion: run.promptVersion,
+        model: run.model,
+        mode: run.mode,
+        startedAt: run.startedAt.toISOString(),
+        finishedAt: run.finishedAt?.toISOString() ?? null,
+        summary: JSON.parse(run.summaryJson) as unknown,
+        cases: run.cases.map((c) => ({
+          scenarioId: c.scenarioId,
+          fkGrade: c.fkGrade,
+          jargonDensity: c.jargonDensity,
+          faithfulnessDeterministic: c.faithfulnessDeterministic,
+          faithfulnessClaimLevel: c.faithfulnessClaimLevel,
+          judgeTone: c.judgeTone,
+          judgeUsefulness: c.judgeUsefulness,
+          passed: c.passed,
+        })),
+      })),
+      nextCursor: null,
+    }
+  })
+
   app.get('/admin/dead-letters', async (request) => {
     const { limit } = PaginationInputSchema.parse(request.query)
     const { unresolved } = z
@@ -344,6 +508,52 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   })
 
   return app
+}
+
+type SectionRow = {
+  id: string
+  digestId: string
+  key: string
+  heading: string
+  body: string
+  order: number
+  signalIdsJson: string
+  editedByHuman: boolean
+}
+
+function toSection(row: SectionRow) {
+  return {
+    id: row.id,
+    digestId: row.digestId,
+    key: row.key,
+    heading: row.heading,
+    body: row.body,
+    order: row.order,
+    signalIds: parseStringArrayColumn('signalIdsJson', row.signalIdsJson),
+    editedByHuman: row.editedByHuman,
+  }
+}
+
+function toDigest(row: {
+  id: string
+  periodStart: Date
+  periodEnd: Date
+  promptVersion: string
+  model: string
+  status: string
+  createdAt: Date
+  sections: SectionRow[]
+}) {
+  return {
+    id: row.id,
+    periodStart: row.periodStart.toISOString(),
+    periodEnd: row.periodEnd.toISOString(),
+    promptVersion: row.promptVersion,
+    model: row.model,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+    sections: row.sections.map(toSection),
+  }
 }
 
 async function probeScoring(url: string): Promise<'ok' | 'failed' | 'skipped'> {

@@ -16,6 +16,7 @@
     "start": "node dist/src/server.js"
   },
   "dependencies": {
+    "@beacon/prompts": "workspace:^",
     "@beacon/shared": "workspace:*",
     "@fastify/cors": "^11.3.0",
     "@octokit/plugin-retry": "^8.1.1",
