@@ -14,6 +14,9 @@ dist/
 build/
 *.tsbuildinfo
 
+# generated prisma client, produced by postinstall
+apps/api/src/generated/
+
 # secrets and local config
 .env
 .env.*
