@@ -14,16 +14,44 @@ import { loadDotenv } from './dotenv.js'
  * should fail on the ground rather than in the air.
  */
 
-const CsvList = z
-  .string()
-  .default('')
-  .transform((s) =>
-    s
-      .split(',')
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0),
-  )
+/**
+ * A blank environment variable means "not set", not "set to empty".
+ *
+ * Commenting out or clearing a line in .env is the ordinary way to fall back to a
+ * default, and without this an empty API_PORT coerces to 0 and fails with "expected
+ * number to be >=1", which points at the wrong problem entirely. Anything that has
+ * a default therefore treats blank as absent.
+ */
+const blankAsAbsent = (value: unknown): unknown =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value
 
+function csvList(fallback = '') {
+  return z.preprocess(
+    blankAsAbsent,
+    z
+      .string()
+      .default(fallback)
+      .transform((s) =>
+        s
+          .split(',')
+          .map((part) => part.trim())
+          .filter((part) => part.length > 0),
+      ),
+  )
+}
+
+function numeric(fallback: number, min: number, max: number) {
+  return z.preprocess(blankAsAbsent, z.coerce.number().int().min(min).max(max).default(fallback))
+}
+
+function withDefault<T extends z.ZodType>(schema: T) {
+  return z.preprocess(blankAsAbsent, schema)
+}
+
+/**
+ * Credentials are genuinely optional, so blank stays blank rather than becoming a
+ * default. The cross-field rules below decide when a blank one is fatal.
+ */
 const Blankable = z
   .string()
   .default('')
@@ -31,27 +59,31 @@ const Blankable = z
 
 const EnvSchema = z
   .object({
-    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+    NODE_ENV: withDefault(z.enum(['development', 'test', 'production']).default('development')),
+    LOG_LEVEL: withDefault(
+      z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+    ),
 
-    API_PORT: z.coerce.number().int().min(1).max(65535).default(8787),
-    SCORING_URL: z.url().default('http://127.0.0.1:8000'),
+    API_PORT: numeric(8787, 1, 65535),
+    SCORING_URL: withDefault(z.url().default('http://127.0.0.1:8000')),
 
-    SIGNAL_SOURCES: CsvList.pipe(z.array(SignalSourceId).min(1)),
+    // Defaults to the mock source so a checkout with no .env at all still runs,
+    // which is what .env.example promises.
+    SIGNAL_SOURCES: csvList('mock').pipe(z.array(SignalSourceId).min(1)),
 
     GITHUB_TOKEN: Blankable,
-    GITHUB_REPOS: CsvList.pipe(
+    GITHUB_REPOS: csvList().pipe(
       z.array(z.string().regex(/^[^/\s]+\/[^/\s]+$/, 'must be in owner/repo form')),
     ),
 
     WEBHOOK_SECRET: Blankable,
-    WEBHOOK_TOLERANCE_SECONDS: z.coerce.number().int().min(1).max(3600).default(300),
+    WEBHOOK_TOLERANCE_SECONDS: numeric(300, 1, 3600),
 
     ANTHROPIC_API_KEY: Blankable,
-    ANTHROPIC_MODEL: z.string().default('claude-sonnet-5'),
-    ANTHROPIC_JUDGE_MODEL: z.string().default('claude-opus-5'),
+    ANTHROPIC_MODEL: withDefault(z.string().default('claude-sonnet-5')),
+    ANTHROPIC_JUDGE_MODEL: withDefault(z.string().default('claude-opus-5')),
 
-    SLACK_TRANSPORT: z.enum(['mock', 'slack']).default('mock'),
+    SLACK_TRANSPORT: withDefault(z.enum(['mock', 'slack']).default('mock')),
     SLACK_BOT_TOKEN: Blankable,
     SLACK_CHANNEL_ID: Blankable,
   })

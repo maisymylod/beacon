@@ -6,18 +6,48 @@ const minimal = { DATABASE_URL: 'file:./beacon.db' }
 
 describe('loadConfig', () => {
   it('runs from nothing but a database URL, which is what .env.example promises', () => {
-    const config = loadConfig({ ...minimal, SIGNAL_SOURCES: 'mock' })
+    const config = loadConfig(minimal)
     expect(config.SIGNAL_SOURCES).toEqual(['mock'])
     expect(config.SLACK_TRANSPORT).toBe('mock')
     expect(config.API_PORT).toBe(8787)
+    expect(config.SCORING_URL).toBe('http://127.0.0.1:8000')
+    expect(config.WEBHOOK_TOLERANCE_SECONDS).toBe(300)
+  })
+
+  // Clearing a line in .env is the ordinary way to fall back to a default. Before
+  // this, a blank API_PORT coerced to 0 and failed with "expected number to be >=1",
+  // which points at the wrong problem.
+  it.each([
+    ['API_PORT', 'API_PORT', 8787],
+    ['WEBHOOK_TOLERANCE_SECONDS', 'WEBHOOK_TOLERANCE_SECONDS', 300],
+  ])('treats a blank %s as absent and applies the default', (_label, key, expected) => {
+    const config = loadConfig({ ...minimal, [key]: '' })
+    expect(config[key as 'API_PORT' | 'WEBHOOK_TOLERANCE_SECONDS']).toBe(expected)
+  })
+
+  it('treats a blank SCORING_URL as absent rather than an invalid URL', () => {
+    expect(loadConfig({ ...minimal, SCORING_URL: '' }).SCORING_URL).toBe('http://127.0.0.1:8000')
+  })
+
+  it('treats a blank SIGNAL_SOURCES as absent and falls back to the mock source', () => {
+    expect(loadConfig({ ...minimal, SIGNAL_SOURCES: '   ' }).SIGNAL_SOURCES).toEqual(['mock'])
+  })
+
+  it('treats a blank model name as absent', () => {
+    expect(loadConfig({ ...minimal, ANTHROPIC_MODEL: '' }).ANTHROPIC_MODEL).toBe('claude-sonnet-5')
+  })
+
+  it('still rejects a genuinely invalid value rather than silently defaulting', () => {
+    expect(() => loadConfig({ ...minimal, API_PORT: 'eight' })).toThrow(ConfigError)
+    expect(() => loadConfig({ ...minimal, SCORING_URL: 'not-a-url' })).toThrow(ConfigError)
   })
 
   it('rejects an unknown signal source instead of ignoring it', () => {
     expect(() => loadConfig({ ...minimal, SIGNAL_SOURCES: 'mock,jira' })).toThrow(ConfigError)
   })
 
-  it('requires at least one signal source', () => {
-    expect(() => loadConfig({ ...minimal, SIGNAL_SOURCES: '' })).toThrow(ConfigError)
+  it('rejects a list of only separators, which is a typo rather than an omission', () => {
+    expect(() => loadConfig({ ...minimal, SIGNAL_SOURCES: ',,,' })).toThrow(ConfigError)
   })
 
   it('trims whitespace in comma separated lists', () => {
