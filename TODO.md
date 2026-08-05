@@ -40,6 +40,26 @@ Decisions taken during the phase:
 - `DATABASE_URL` is validated to be a `file:` URL, so pointing Beacon at a database server
   is a startup failure rather than a silent connection.
 
+## Audit remediation (2026-08-05)
+
+A full audit after phase 1 found five defects and eight gaps. All fixed.
+
+Defects:
+
+- [x] The `.env` search walked to the filesystem root and could load an unrelated `.env`
+      from a parent directory. Now bounded to the repository root.
+- [x] Blank environment variables were rejected instead of falling back to defaults, with
+      a message that pointed at the wrong problem.
+- [x] `SIGNAL_SOURCES` had no default, so a checkout with no `.env` could not start despite
+      `.env.example` promising otherwise.
+- [x] ADR-001 and ADR-003 were cited by shipped code, including a runtime error message,
+      but did not exist.
+- [x] The seed's main-module check would silently no-op under a path containing a space or
+      a non-ASCII character.
+
+Gaps closed: README, LICENSE, CONTRIBUTING, CI, stale `SPEC.md` status, `engines` admitting
+Node versions Prisma rejects, two dead exports, and a per-row query in the seed.
+
 ## Phase 2: ingestion
 
 - [ ] `SignalSource` interface and adapter registry
@@ -97,13 +117,19 @@ Decisions taken during the phase:
 
 - [ ] `DigestChannel` interface, Slack Block Kit transport, mock transport
 - [ ] `docker compose up` brings up the whole stack with seeded data
-- [ ] GitHub Actions CI: typecheck, lint, vitest, pytest, `eval --replay`, secret scan,
-      work-term denylist grep, compose config validation
-- [ ] README: architecture diagram, 60-second quickstart, why-these-tradeoffs
-- [ ] ADR-001 SQLite over a database server
-- [ ] ADR-002 separate Python service for scoring
-- [ ] ADR-003 prompt versioning, and why the judge metric informs but does not gate
+- [x] GitHub Actions CI: typecheck, lint, format, vitest, contract drift, migrations,
+      secret scan (pulled forward from the audit, since every phase until now was
+      merging unverified)
+- [ ] Extend CI as the phases land: `pytest`, `eval --replay`, compose config validation
+- [x] README: architecture diagram, quickstart, why-these-tradeoffs
+- [x] ADR-001 SQLite over a database server
+- [x] ADR-002 separate Python service for scoring
+- [x] ADR-003 prompt versioning, and why the judge metric informs but does not gate
+- [x] LICENSE and CONTRIBUTING
 - [ ] Verify: full stack up from clean clone, CI green
+
+The work-term denylist grep originally planned for CI is **dropped by design**. On a public
+repository, that file would enumerate the very terms it exists to exclude.
 
 ---
 
