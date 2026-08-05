@@ -1,0 +1,35 @@
+[project]
+name = "beacon-scoring"
+version = "0.1.0"
+description = "Prioritisation engine and text metrics for Beacon"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi==0.121.2",
+    "uvicorn[standard]==0.41.0",
+    "pydantic==2.13.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.4.2",
+    "httpx==0.28.1",
+    "ruff==0.14.4",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"  # syntax target; runtime is pinned to 3.14
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]

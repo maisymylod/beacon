@@ -4,6 +4,8 @@ import {
   SignalFilterSchema,
   SignalSourceId,
   type Health,
+  type ScoreBreakdown,
+  type Signal,
 } from '@beacon/shared'
 import cors from '@fastify/cors'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -15,6 +17,7 @@ import { replayDeadLetter, runSync, ingestOne } from '../ingest/pipeline.js'
 import type { Clock } from '../lib/clock.js'
 import { systemClock } from '../lib/clock.js'
 import { definedOnly } from '../lib/defined.js'
+import { createScoringClient, toScoreRequestItem, type ScoringClient } from '../scoring/client.js'
 import type { SignalSource } from '../sources/types.js'
 import { ApiError, badRequest, fromZod, notFound, sendProblem, unauthorized } from './problem.js'
 import { toDeadLetter, toSignal, toSyncRun } from './serialize.js'
@@ -24,12 +27,15 @@ export type AppDeps = {
   config: Config
   sources: Map<string, SignalSource>
   clock?: Clock
+  /** Injectable so tests can drive the engine without a running Python service. */
+  scoring?: ScoringClient
 }
 
 const VERSION = '0.1.0'
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const clock = deps.clock ?? systemClock
+  const scoring = deps.scoring ?? createScoringClient(deps.config.SCORING_URL)
   const app = Fastify({ logger: false })
 
   await app.register(cors, { origin: true })
@@ -99,12 +105,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // Scoring is reported separately rather than folded into one status, because
     // "the API is up but cannot rank anything" is a materially different outage
     // from "the API is down".
-    const scoring = await probeScoring(deps.config.SCORING_URL)
+    const scoringStatus = await probeScoring(deps.config.SCORING_URL)
 
     return {
-      status: database === 'ok' && scoring !== 'failed' ? 'ok' : 'degraded',
+      status: database === 'ok' && scoringStatus !== 'failed' ? 'ok' : 'degraded',
       version: VERSION,
-      checks: { database, scoring },
+      checks: { database, scoring: scoringStatus },
     }
   })
 
@@ -235,6 +241,79 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     })
 
     return reply.status(outcome === 'ingested' ? 202 : 200).send({ status: outcome })
+  })
+
+  /**
+   * The ranked queue.
+   *
+   * Scoring happens on read rather than on ingest, because the deadline term is a
+   * function of the current time: a score computed at ingest is wrong by the next
+   * morning. The trade is a call to the scoring service per request, bounded by the
+   * page size.
+   */
+  app.get('/queue', async (request) => {
+    const { limit } = PaginationInputSchema.parse(request.query)
+    const filter = SignalFilterSchema.parse(request.query)
+
+    const rows = await deps.db.signal.findMany({
+      where: {
+        // Closed items are excluded by default: a queue is what to work on next,
+        // and finished work is not that. An explicit state filter overrides it.
+        state: filter.state ?? 'open',
+        ...(filter.source === undefined ? {} : { source: filter.source }),
+        ...(filter.kind === undefined ? {} : { kind: filter.kind }),
+      },
+      include: { estimate: true },
+      take: 500,
+    })
+
+    if (rows.length === 0) return { items: [], nextCursor: null }
+
+    const response = await scoring.score(
+      rows.map((row) => toScoreRequestItem(row, row.estimate)),
+      clock.now(),
+    )
+
+    const byId = new Map(response.results.map((r) => [r.id, r.score]))
+    const scored = rows
+      .map((row) => ({ signal: toSignal(row), score: byId.get(row.id) }))
+      .filter(
+        (entry): entry is { signal: Signal; score: ScoreBreakdown } => entry.score !== undefined,
+      )
+
+    // Ties break on age then id, matching the engine, so the order is stable
+    // across requests rather than reshuffling for items with equal scores.
+    scored.sort((a, b) => {
+      if (b.score.total !== a.score.total) return b.score.total - a.score.total
+      const ageDelta = a.signal.sourceCreatedAt.localeCompare(b.signal.sourceCreatedAt)
+      return ageDelta !== 0 ? ageDelta : a.signal.id.localeCompare(b.signal.id)
+    })
+
+    return {
+      items: scored.slice(0, limit).map((entry, index) => ({ ...entry, rank: index + 1 })),
+      nextCursor: null,
+    }
+  })
+
+  /** Why one item outranks another, which is the question asked when someone disagrees. */
+  app.get('/queue/compare', async (request) => {
+    const { a, b } = z.object({ a: z.string(), b: z.string() }).parse(request.query)
+
+    const [rowA, rowB] = await Promise.all([
+      deps.db.signal.findUnique({ where: { id: a }, include: { estimate: true } }),
+      deps.db.signal.findUnique({ where: { id: b }, include: { estimate: true } }),
+    ])
+
+    if (rowA === null) throw notFound(`Signal ${a}`)
+    if (rowB === null) throw notFound(`Signal ${b}`)
+
+    const comparison = await scoring.compare(
+      toScoreRequestItem(rowA, rowA.estimate),
+      toScoreRequestItem(rowB, rowB.estimate),
+      clock.now(),
+    )
+
+    return { ...(comparison as object), signalA: toSignal(rowA), signalB: toSignal(rowB) }
   })
 
   app.get('/admin/dead-letters', async (request) => {
