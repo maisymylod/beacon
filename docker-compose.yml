@@ -1,0 +1,59 @@
+# The whole stack, seeded, with no API keys and no database server.
+#
+#   docker compose up
+#
+# Three deployable units and a named volume for the SQLite file. There is no
+# database container because there is no database server: storage is a file, and
+# that is the point of ADR-001.
+
+services:
+  scoring:
+    build:
+      context: ./services/scoring
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8000/health']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      # A file on the shared volume. Never a host and port: the guard in
+      # src/config/database-url.ts rejects anything that is not a file: URL.
+      DATABASE_URL: file:/data/beacon.db
+      SCORING_URL: http://scoring:8000
+      SIGNAL_SOURCES: mock
+      SLACK_TRANSPORT: mock
+      API_PORT: '8787'
+      # Optional. Digest generation and translation are the only features that
+      # need it; everything else runs without one.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5}
+    volumes:
+      - beacon-data:/data
+    depends_on:
+      scoring:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8787/health']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - '8080:80'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  beacon-data:

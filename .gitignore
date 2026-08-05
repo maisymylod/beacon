@@ -29,6 +29,7 @@ apps/api/src/generated/
 *.db-shm
 
 # local artifacts
+.beacon-out/
 coverage/
 .eval-out/
 *.log

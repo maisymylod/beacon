@@ -23,11 +23,20 @@ import { systemClock } from '../lib/clock.js'
 import { definedOnly } from '../lib/defined.js'
 import { parseStringArrayColumn } from '../db/json.js'
 import { createModelClient, type ModelClient } from '@beacon/prompts'
+import { createChannel, type DigestChannel } from '../delivery/channel.js'
 import { generateDigest, regenerateSection, translateSignal } from '../digest/service.js'
 import { createScoringClient, toScoreRequestItem, type ScoringClient } from '../scoring/client.js'
 import { openSse, streamGuarded } from './sse.js'
 import type { SignalSource } from '../sources/types.js'
-import { ApiError, badRequest, fromZod, notFound, sendProblem, unauthorized } from './problem.js'
+import {
+  ApiError,
+  badRequest,
+  fromZod,
+  notFound,
+  sendProblem,
+  unauthorized,
+  upstreamUnavailable,
+} from './problem.js'
 import { toDeadLetter, toSignal, toSyncRun } from './serialize.js'
 
 export type AppDeps = {
@@ -39,6 +48,8 @@ export type AppDeps = {
   scoring?: ScoringClient
   /** Injectable so tests never call a real model. */
   model?: ModelClient
+  /** Injectable so tests never post to Slack. */
+  channel?: DigestChannel
 }
 
 const VERSION = '0.1.0'
@@ -49,6 +60,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // Built lazily: the whole stack must run with no key, and only the digest and
   // translate routes actually need one.
+  const channel = deps.channel ?? createChannel(deps.config)
+
   const modelClient = (): ModelClient => {
     if (deps.model !== undefined) return deps.model
     if (deps.config.ANTHROPIC_API_KEY === '') {
@@ -447,6 +460,47 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     })
 
     return reply
+  })
+
+  app.post('/digests/:id/send', async (request) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params)
+
+    const digest = await deps.db.digest.findUnique({
+      where: { id },
+      include: { sections: { orderBy: { order: 'asc' } } },
+    })
+    if (digest === null) throw notFound(`Digest ${id}`)
+
+    const delivery = await deps.db.delivery.create({
+      data: { digestId: id, channel: channel.id, status: 'pending', attempts: 1 },
+    })
+
+    const result = await channel.send({
+      id: digest.id,
+      periodStart: digest.periodStart.toISOString(),
+      periodEnd: digest.periodEnd.toISOString(),
+      sections: digest.sections.map((s) => ({ key: s.key, heading: s.heading, body: s.body })),
+    })
+
+    await deps.db.delivery.update({
+      where: { id: delivery.id },
+      data: {
+        status: result.ok ? 'sent' : 'failed',
+        responseJson: JSON.stringify(result),
+        sentAt: result.ok ? clock.now() : null,
+      },
+    })
+
+    // A failed send is recorded and reported, never swallowed. The composer
+    // shows the reason rather than a generic failure.
+    if (!result.ok) {
+      throw upstreamUnavailable(`Delivery to ${channel.id} failed: ${result.detail}`)
+    }
+
+    // Only mark the digest sent once a channel actually accepted it.
+    await deps.db.digest.update({ where: { id }, data: { status: 'sent' } })
+
+    return { id, channel: channel.id, detail: result.detail }
   })
 
   app.get('/evals', async (request) => {
