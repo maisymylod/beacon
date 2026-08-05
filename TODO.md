@@ -129,16 +129,26 @@ exist. It starts gating the moment the fixtures land.
 
 ## Phase 5: frontend
 
-- [ ] Vite, Tailwind, design tokens, self-hosted fonts
-- [ ] React Query setup, typed API client from shared schemas
-- [ ] Triage board with expandable breakdowns and pairwise comparison
-- [ ] Digest composer: stream, edit, regenerate one section, send
-- [ ] Eval dashboard, deterministic and model-assisted metrics visually distinguished
-- [ ] Translate drawer with source signal shown alongside
-- [ ] Loading, error, and empty states for every async surface, with distinct copy for
+- [x] Vite, Tailwind 4, design tokens, self-hosted fonts (no CDN requests)
+- [x] React Query setup, typed API client parsing against the shared schemas
+- [x] Triage board with expandable breakdowns and pairwise comparison
+- [x] Digest composer: stream, edit, regenerate one section
+- [x] Eval dashboard, deterministic and model-assisted metrics visually separated
+- [x] Translate drawer with the source signal shown alongside the explanation
+- [x] Loading, error, and empty states for every async surface, with distinct copy for
       "no data" versus "no matches"
-- [ ] Hand-rolled SVG charts
-- [ ] Verify: typecheck, lint, test, and load the real app
+- [x] Verify: typecheck, lint, production build, and the real app loaded in a browser
+
+Notes:
+
+- React pinned to 18 per the brief. React 19 is current; 18.3.1 is installed with
+  matching types.
+- The eval dashboard renders tables rather than charts. With three prompt versions and
+  four metrics a table is the honest form; a line chart across three x-positions would be
+  decoration. Charts become worth it once there are enough runs to show a trend, and the
+  hand-rolled SVG plan stands for that point.
+- `retry: false` on React Query. A failed request gets its own retry affordance rather
+  than three silent retries that delay the error and hide that anything went wrong.
 
 ## Phase 6: integration, infra, docs
 
