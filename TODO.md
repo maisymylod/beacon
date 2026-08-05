@@ -62,17 +62,26 @@ Node versions Prisma rejects, two dead exports, and a per-row query in the seed.
 
 ## Phase 2: ingestion
 
-- [ ] `SignalSource` interface and adapter registry
-- [ ] Mock adapter (seeded, zero keys, default for compose)
-- [ ] GitHub adapter via Octokit: issues, PRs, review requests
-- [ ] Cursor pagination persisted on `SyncRun`, resumable mid-sync
-- [ ] Rate limiting: throttle and retry plugins, backoff with full jitter, injected clock
-- [ ] Generic webhook receiver, HMAC-SHA256 with `timingSafeEqual` and freshness window
-- [ ] Idempotency: stable keys, upsert path, `WebhookDelivery` dedupe
-- [ ] Dead-letter table plus replay endpoint
-- [ ] Tests: replay is a no-op, backoff without real sleeps, bad signature rejected,
+- [x] `SignalSource` interface and adapter registry
+- [x] Mock adapter (seeded, zero keys, default for compose)
+- [x] GitHub adapter via Octokit: issues, PRs, review requests
+- [x] Cursor pagination persisted on `SyncRun`, resumable mid-sync
+- [x] Rate limiting: throttle and retry plugins, backoff with full jitter, injected clock
+- [x] Generic webhook receiver, HMAC-SHA256 with `timingSafeEqual` and freshness window
+- [x] Idempotency: stable keys, upsert path, `WebhookDelivery` dedupe
+- [x] Dead-letter table plus replay endpoint
+- [x] Fastify app: health, signals, estimates, sync, webhooks, dead-letter admin
+- [x] Tests: replay is a no-op, backoff without real sleeps, bad signature rejected,
       stale timestamp rejected, interrupted sync resumes
-- [ ] Verify: typecheck, lint, test
+- [x] Verify: typecheck, lint, test (160 tests), plus a live smoke test of the running server
+
+Notes:
+
+- `diffSize` is left null by the GitHub adapter. The list endpoints omit additions and
+  deletions, so filling it would cost one extra request per pull request, and the effort
+  heuristic prefers explicit `size/*` labels anyway.
+- The raw request body is retained for signature verification. Verifying against a
+  re-serialised body rejects valid requests whenever the sender's key order differs.
 
 ## Phase 3: scoring service
 
