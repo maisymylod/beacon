@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDb, type TestDb } from '../test-support/database.js'
 import { parseStringArrayColumn } from './json.js'
 import { seed } from './seed.js'
-import { SEED_SIGNALS } from './seed-data.js'
+import { SEED_PROJECTS, SEED_SIGNALS } from './seed-data.js'
 
 describe('seed', () => {
   let ctx: TestDb
@@ -76,6 +76,17 @@ describe('seed', () => {
     const rows = await ctx.db.signal.findMany({ select: { title: true, titleLower: true } })
     for (const row of rows) {
       expect(row.titleLower).toBe(row.title.toLowerCase())
+    }
+  })
+
+  it('only references the declared projects, so the fixture org stays coherent', async () => {
+    await seed(ctx.db)
+    const projects = await ctx.db.signal.findMany({ select: { project: true } })
+    const declared = new Set<string>(SEED_PROJECTS)
+
+    for (const { project } of projects) {
+      expect(project).not.toBeNull()
+      expect(declared.has(project as string), `unexpected project: ${project}`).toBe(true)
     }
   })
 
