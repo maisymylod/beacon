@@ -1,0 +1,35 @@
+{
+  "name": "beacon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --force",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "schema:export": "pnpm --filter @beacon/shared schema:export",
+    "db:generate": "pnpm --filter @beacon/api db:generate",
+    "db:migrate": "pnpm --filter @beacon/api db:migrate",
+    "db:reset": "pnpm --filter @beacon/api db:reset",
+    "seed": "pnpm --filter @beacon/api seed"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.10.1",
+    "eslint": "^10.8.0",
+    "prettier": "^3.9.6",
+    "tsx": "^4.23.7",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.66.0",
+    "vitest": "^4.1.10"
+  }
+}

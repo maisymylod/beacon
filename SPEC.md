@@ -20,12 +20,12 @@ Beacon addresses both.
 
 ### Users
 
-| User | Needs | Surface |
-|---|---|---|
-| Tech lead / EM | A defensible ordering of work, and the ability to explain that ordering to someone who disagrees | Triage board |
-| Individual contributor | To know what to pick up next, and why it beat the alternative | Triage board |
-| Founder / exec / sales / CS | A weekly readable account of what shipped, what broke, and what needs a decision | Digest |
-| Anyone | To take one technical item and understand it in their own terms | Translate |
+| User                        | Needs                                                                                            | Surface      |
+| --------------------------- | ------------------------------------------------------------------------------------------------ | ------------ |
+| Tech lead / EM              | A defensible ordering of work, and the ability to explain that ordering to someone who disagrees | Triage board |
+| Individual contributor      | To know what to pick up next, and why it beat the alternative                                    | Triage board |
+| Founder / exec / sales / CS | A weekly readable account of what shipped, what broke, and what needs a decision                 | Digest       |
+| Anyone                      | To take one technical item and understand it in their own terms                                  | Translate    |
 
 ### The core claim
 
@@ -104,27 +104,27 @@ Prisma schema, SQLite provider. Timestamps are stored UTC.
 
 The normalized unit. Everything ingested becomes one of these.
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | String, cuid | |
-| `source` | String | `github` \| `webhook` \| `mock` |
-| `sourceId` | String | Identifier in the origin system |
-| `idempotencyKey` | String, unique | See section 5 |
-| `kind` | String | `issue` \| `pull_request` \| `review_request` \| `error_event` \| `support_ticket` |
-| `title` | String | |
-| `titleLower` | String | Shadow column for search |
-| `body` | String? | |
-| `url` | String? | |
-| `state` | String | `open` \| `closed` |
-| `author` | String? | |
-| `project` | String? | Repo or service name |
-| `labelsJson` | String | JSON array |
-| `severity` | String? | `critical` \| `high` \| `medium` \| `low` |
-| `dueAt` | DateTime? | Drives deadline decay |
-| `sourceCreatedAt` | DateTime | |
-| `sourceUpdatedAt` | DateTime | |
-| `ingestedAt` | DateTime | |
-| `rawJson` | String | Original payload, retained for replay |
+| Field             | Type           | Notes                                                                              |
+| ----------------- | -------------- | ---------------------------------------------------------------------------------- |
+| `id`              | String, cuid   |                                                                                    |
+| `source`          | String         | `github` \| `webhook` \| `mock`                                                    |
+| `sourceId`        | String         | Identifier in the origin system                                                    |
+| `idempotencyKey`  | String, unique | See section 5                                                                      |
+| `kind`            | String         | `issue` \| `pull_request` \| `review_request` \| `error_event` \| `support_ticket` |
+| `title`           | String         |                                                                                    |
+| `titleLower`      | String         | Shadow column for search                                                           |
+| `body`            | String?        |                                                                                    |
+| `url`             | String?        |                                                                                    |
+| `state`           | String         | `open` \| `closed`                                                                 |
+| `author`          | String?        |                                                                                    |
+| `project`         | String?        | Repo or service name                                                               |
+| `labelsJson`      | String         | JSON array                                                                         |
+| `severity`        | String?        | `critical` \| `high` \| `medium` \| `low`                                          |
+| `dueAt`           | DateTime?      | Drives deadline decay                                                              |
+| `sourceCreatedAt` | DateTime       |                                                                                    |
+| `sourceUpdatedAt` | DateTime       |                                                                                    |
+| `ingestedAt`      | DateTime       |                                                                                    |
+| `rawJson`         | String         | Original payload, retained for replay                                              |
 
 Unique on `(source, sourceId)` and on `idempotencyKey`. Indexed on `dueAt`, `state`,
 `ingestedAt`, `titleLower`.
@@ -257,12 +257,12 @@ any component can be overridden by a human through `SignalEstimate`.
 
 All components are clamped to `0..10`.
 
-| Component | Derivation |
-|---|---|
-| `businessValue` | Base by kind (`error_event` 6, `support_ticket` 5, `pull_request` 4, `review_request` 4, `issue` 3), plus label boosts (`customer-impact` +3, `revenue` +3, `security` +2) |
+| Component         | Derivation                                                                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `businessValue`   | Base by kind (`error_event` 6, `support_ticket` 5, `pull_request` 4, `review_request` 4, `issue` 3), plus label boosts (`customer-impact` +3, `revenue` +3, `security` +2)           |
 | `timeCriticality` | Severity mapping (`critical` 10, `high` 7, `medium` 4, `low` 2, none 3), plus staleness escalation for `review_request` (a blocked teammate compounds), plus +2 if a due date is set |
-| `riskReduction` | `security` +5, `regression` or `flaky` +3, `data-loss` +5, `tech-debt` +1, default 1 |
-| `effort` | `size/S` 1, `size/M` 3, `size/L` 5, `size/XL` 8; otherwise inferred from PR diff size buckets where available, else default 3 |
+| `riskReduction`   | `security` +5, `regression` or `flaky` +3, `data-loss` +5, `tech-debt` +1, default 1                                                                                                 |
+| `effort`          | `size/S` 1, `size/M` 3, `size/L` 5, `size/XL` 8; otherwise inferred from PR diff size buckets where available, else default 3                                                        |
 
 The rule table lives in one module and every row is covered by a test. `inputSource` on
 `Score` records whether a given score used derived values, human overrides, or a mix, so
@@ -293,11 +293,11 @@ Ties break on `sourceCreatedAt` ascending, then `id`, so ordering is stable acro
 
 ### Worked examples
 
-| Signal | bv | tc | rr | effort | due | CoD | base | mult | total |
-|---|---|---|---|---|---|---|---|---|---|
-| A: checkout errors spiking | 8 | 9 | 5 | 3 | in 2 days | 22 | 7.33 | 2.34 | **17.16** |
-| B: refactor auth module | 9 | 4 | 6 | 2 | none | 19 | 9.50 | 1.00 | **9.50** |
-| C: stale migration cleanup | 5 | 5 | 2 | 4 | 3 days overdue | 12 | 3.00 | 3.43 | **10.29** |
+| Signal                     | bv  | tc  | rr  | effort | due            | CoD | base | mult | total     |
+| -------------------------- | --- | --- | --- | ------ | -------------- | --- | ---- | ---- | --------- |
+| A: checkout errors spiking | 8   | 9   | 5   | 3      | in 2 days      | 22  | 7.33 | 2.34 | **17.16** |
+| B: refactor auth module    | 9   | 4   | 6   | 2      | none           | 19  | 9.50 | 1.00 | **9.50**  |
+| C: stale migration cleanup | 5   | 5   | 2   | 4      | 3 days overdue | 12  | 3.00 | 3.43 | **10.29** |
 
 This is the explanation the UI must be able to render: B has the strongest raw WSJF base
 (9.50, the best value-to-effort ratio of the three) yet ranks last, because it carries no
@@ -313,20 +313,20 @@ Every scored item returns:
 {
   "total": 17.16,
   "rank": 1,
-  "components":   { "businessValue": 8, "timeCriticality": 9, "riskReduction": 5, "effort": 3 },
-  "derived":      { "costOfDelay": 22, "wsjfBase": 7.33, "deadlineMultiplier": 2.34, "daysUntilDue": 2 },
+  "components": { "businessValue": 8, "timeCriticality": 9, "riskReduction": 5, "effort": 3 },
+  "derived": { "costOfDelay": 22, "wsjfBase": 7.33, "deadlineMultiplier": 2.34, "daysUntilDue": 2 },
   "contributions": [
     { "label": "Time criticality", "value": 9, "sharePct": 40.9 },
-    { "label": "Business value",   "value": 8, "sharePct": 36.4 },
-    { "label": "Risk reduction",   "value": 5, "sharePct": 22.7 }
+    { "label": "Business value", "value": 8, "sharePct": 36.4 },
+    { "label": "Risk reduction", "value": 5, "sharePct": 22.7 },
   ],
   "deadlineUplift": 9.83,
   "inputSource": "derived",
   "reasons": [
     "Due in 2 days, multiplying the base score by 2.34x",
     "Time criticality is the largest single contributor at 41% of cost of delay",
-    "Effort of 3 divides the cost of delay, so a cheaper fix would rank higher still"
-  ]
+    "Effort of 3 divides the cost of delay, so a cheaper fix would rank higher still",
+  ],
 }
 ```
 
@@ -354,29 +354,29 @@ Boundary and property cases, all in `services/scoring/tests/`:
 Fastify, JSON, all request and response bodies validated against `packages/shared` zod
 schemas. Errors follow RFC 7807 problem details.
 
-| Method | Route | Purpose |
-|---|---|---|
-| GET | `/health` | Liveness, plus scoring-service reachability |
-| GET | `/signals` | Filter by `state`, `source`, `kind`, `q`; cursor paginated |
-| GET | `/signals/:id` | Single signal with its latest score |
-| PATCH | `/signals/:id/estimates` | Human override of scoring inputs |
-| GET | `/queue` | Ranked queue with full score breakdowns |
-| GET | `/queue/compare` | Pairwise explanation, `?a=&b=` |
-| POST | `/sync/:source` | Trigger a pull sync, returns a `SyncRun` |
-| GET | `/sync/runs` | Sync history, for surfacing failures |
-| POST | `/webhooks/:source` | Push ingest, signature verified |
-| GET | `/admin/dead-letters` | Failed items with their errors |
-| POST | `/admin/dead-letters/:id/replay` | Re-run the pipeline for one payload |
-| POST | `/digests` | Create a digest for a period |
-| GET | `/digests` | List |
-| GET | `/digests/:id` | Single digest with sections |
-| GET | `/digests/:id/stream` | SSE, streams generation |
-| PATCH | `/digests/:id/sections/:key` | Human edit of one section |
-| POST | `/digests/:id/sections/:key/regenerate` | SSE, regenerates one section |
-| POST | `/digests/:id/send` | Deliver to a channel |
-| POST | `/translate` | SSE, explains one signal for one audience |
-| GET | `/evals` | Eval run history |
-| GET | `/evals/:id` | Single run with per-scenario cases |
+| Method | Route                                   | Purpose                                                    |
+| ------ | --------------------------------------- | ---------------------------------------------------------- |
+| GET    | `/health`                               | Liveness, plus scoring-service reachability                |
+| GET    | `/signals`                              | Filter by `state`, `source`, `kind`, `q`; cursor paginated |
+| GET    | `/signals/:id`                          | Single signal with its latest score                        |
+| PATCH  | `/signals/:id/estimates`                | Human override of scoring inputs                           |
+| GET    | `/queue`                                | Ranked queue with full score breakdowns                    |
+| GET    | `/queue/compare`                        | Pairwise explanation, `?a=&b=`                             |
+| POST   | `/sync/:source`                         | Trigger a pull sync, returns a `SyncRun`                   |
+| GET    | `/sync/runs`                            | Sync history, for surfacing failures                       |
+| POST   | `/webhooks/:source`                     | Push ingest, signature verified                            |
+| GET    | `/admin/dead-letters`                   | Failed items with their errors                             |
+| POST   | `/admin/dead-letters/:id/replay`        | Re-run the pipeline for one payload                        |
+| POST   | `/digests`                              | Create a digest for a period                               |
+| GET    | `/digests`                              | List                                                       |
+| GET    | `/digests/:id`                          | Single digest with sections                                |
+| GET    | `/digests/:id/stream`                   | SSE, streams generation                                    |
+| PATCH  | `/digests/:id/sections/:key`            | Human edit of one section                                  |
+| POST   | `/digests/:id/sections/:key/regenerate` | SSE, regenerates one section                               |
+| POST   | `/digests/:id/send`                     | Deliver to a channel                                       |
+| POST   | `/translate`                            | SSE, explains one signal for one audience                  |
+| GET    | `/evals`                                | Eval run history                                           |
+| GET    | `/evals/:id`                            | Single run with per-scenario cases                         |
 
 ### SSE contract
 
@@ -486,11 +486,11 @@ The report names which terms fired and how often, because "4.1%" is not actionab
 
 **3. Faithfulness**, reported as two separate numbers that are never blended.
 
-- *Deterministic grounding.* Every number, date, signal id, and entity name appearing in
+- _Deterministic grounding._ Every number, date, signal id, and entity name appearing in
   the digest must appear in the source signal set. Exact string and numeric matching, no
   model involved, so it cannot itself hallucinate. This catches the most damaging failure
   mode, which is confidently wrong specifics.
-- *Claim-level tracing.* The digest is decomposed into atomic claims, and each claim is
+- _Claim-level tracing._ The digest is decomposed into atomic claims, and each claim is
   traced to a supporting signal id and marked `supported`, `partial`, or `unsupported`.
   This uses a model, and is labelled as model-assisted everywhere it is reported.
 
