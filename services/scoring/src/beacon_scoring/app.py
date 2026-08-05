@@ -7,10 +7,18 @@ from datetime import UTC, datetime
 from fastapi import FastAPI
 
 from .derivation import SignalAttributes, apply_overrides, derive
+from .faithfulness import deterministic_faithfulness, jargon_density
 from .models import (
     CompareRequest,
     CompareResponse,
+    DeterministicFaithfulness,
+    FaithfulnessRequest,
     Health,
+    JargonHit,
+    JargonMetric,
+    JargonRequest,
+    ReadabilityMetric,
+    ReadabilityRequest,
     ScoreBreakdown,
     ScoreComponents,
     ScoreContribution,
@@ -21,6 +29,7 @@ from .models import (
     ScoreResponse,
     ScoreResult,
 )
+from .readability import flesch_kincaid
 from .wsjf import ENGINE_VERSION, Breakdown, score
 
 VERSION = "0.1.0"
@@ -176,4 +185,44 @@ def compare(request: CompareRequest) -> CompareResponse:
         deltas=deltas,
         largestDifferentiator=largest.label,
         summary=summary,
+    )
+
+
+# --- text metrics ------------------------------------------------------------
+#
+# These back the evaluation harness. They live beside the scoring engine because
+# both are pure functions over their inputs, and because keeping the harness's
+# deterministic metrics out of the Node process means a slow evaluation run
+# cannot block the API serving the triage board.
+
+
+@app.post("/metrics/readability")
+def readability(request: ReadabilityRequest) -> ReadabilityMetric:
+    result = flesch_kincaid(request.text)
+    return ReadabilityMetric(
+        fkGrade=result.fk_grade,
+        sentenceCount=result.sentence_count,
+        wordCount=result.word_count,
+        syllableCount=result.syllable_count,
+        maskedTokens=result.masked_tokens,
+    )
+
+
+@app.post("/metrics/jargon")
+def jargon(request: JargonRequest) -> JargonMetric:
+    result = jargon_density(request.text, request.terms)
+    return JargonMetric(
+        density=result.density,
+        totalTokens=result.total_tokens,
+        hits=[JargonHit(term=hit.term, count=hit.count) for hit in result.hits],
+    )
+
+
+@app.post("/metrics/faithfulness")
+def faithfulness(request: FaithfulnessRequest) -> DeterministicFaithfulness:
+    result = deterministic_faithfulness(request.text, request.signals)
+    return DeterministicFaithfulness(
+        score=result.score,
+        checkedTokens=result.checked_tokens,
+        ungroundedTokens=result.ungrounded_tokens,
     )

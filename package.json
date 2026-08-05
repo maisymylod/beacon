@@ -22,7 +22,8 @@
     "db:migrate": "pnpm --filter @beacon/api db:migrate",
     "db:deploy": "pnpm --filter @beacon/api db:deploy",
     "db:reset": "pnpm --filter @beacon/api db:reset",
-    "seed": "pnpm --filter @beacon/api seed"
+    "seed": "pnpm --filter @beacon/api seed",
+    "eval": "pnpm --filter @beacon/prompts eval"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

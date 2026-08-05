@@ -1,4 +1,14 @@
 {
   "files": [],
-  "references": [{ "path": "./packages/shared" }, { "path": "./apps/api" }]
+  "references": [
+    {
+      "path": "./packages/shared"
+    },
+    {
+      "path": "./packages/prompts"
+    },
+    {
+      "path": "./apps/api"
+    }
+  ]
 }

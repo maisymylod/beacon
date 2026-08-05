@@ -116,3 +116,45 @@ class Health(Base):
     status: Literal["ok"]
     version: str
     engineVersion: str
+
+
+# --- text metrics ------------------------------------------------------------
+
+
+class ReadabilityRequest(Base):
+    text: str
+
+
+class ReadabilityMetric(Base):
+    fkGrade: float
+    sentenceCount: int
+    wordCount: int
+    syllableCount: int
+    maskedTokens: list[str]
+
+
+class JargonRequest(Base):
+    text: str
+    terms: list[str]
+
+
+class JargonHit(Base):
+    term: str
+    count: int
+
+
+class JargonMetric(Base):
+    density: float
+    totalTokens: int
+    hits: list[JargonHit]
+
+
+class FaithfulnessRequest(Base):
+    text: str
+    signals: list[dict]
+
+
+class DeterministicFaithfulness(Base):
+    score: float
+    checkedTokens: int
+    ungroundedTokens: list[str]

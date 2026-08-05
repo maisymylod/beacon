@@ -105,19 +105,27 @@ Notes:
 
 ## Phase 4: LLM layer and eval harness
 
-- [ ] `defineTemplate` with zod-validated inputs, versioned and addressable
-- [ ] Digest prompt v1, v2, v3 per the hypotheses in SPEC section 8
-- [ ] Translate template with genuinely distinct audience framing
-- [ ] SSE streaming for digest generation, section regeneration, translate
-- [ ] Golden set: ~20 scenarios with expected properties
-- [ ] Flesch-Kincaid implementation with entity masking, unit tested
-- [ ] Jargon density with named term hits
-- [ ] Faithfulness: deterministic grounding and claim-level tracing, reported separately
-- [ ] Judge rubric checked in, judge runner
-- [ ] `pnpm eval` comparison table, `pnpm eval --replay`, `pnpm eval --record`
-- [ ] **Needs `ANTHROPIC_API_KEY`**: record real generations, write `CHANGELOG.md` with
-      measured deltas including any regression
-- [ ] Verify: typecheck, lint, test, `pnpm eval --replay`
+- [x] `defineTemplate` with zod-validated inputs, versioned and addressable
+- [x] Digest prompt v1, v2, v3 per the hypotheses in SPEC section 8
+- [x] Translate template with genuinely distinct audience framing
+- [x] SSE streaming for digest generation, section regeneration, translate
+- [x] Golden set: 20 scenarios with expected properties
+- [x] Flesch-Kincaid implementation with entity masking, unit tested
+- [x] Jargon density with named term hits
+- [x] Faithfulness: deterministic grounding reported separately from claim-level
+- [x] Judge rubric checked in, judge runner
+- [x] `pnpm eval` comparison table, replay by default, `--record` and `--judge`
+- [x] `CHANGELOG.md` with the three hypotheses, written before any run
+- [!] **Blocked on `ANTHROPIC_API_KEY`**: record real generations and fill in the
+  CHANGELOG numbers. Everything else is built and tested; one
+  `pnpm eval --record` run produces the fixtures the table is computed from.
+  The cells are deliberately left empty rather than filled with plausible
+  numbers, since inventing them would fabricate the one artifact the document
+  exists to provide.
+- [x] Verify: typecheck, lint, 195 vitest, 148 pytest
+
+Note on CI: the eval job is wired up but warns and passes while no recordings
+exist. It starts gating the moment the fixtures land.
 
 ## Phase 5: frontend
 
