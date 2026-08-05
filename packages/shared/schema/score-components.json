@@ -1,0 +1,35 @@
+{
+  "$id": "https://github.com/maisymylod/beacon/schema/score-components.json",
+  "title": "score-components",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "businessValue": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "timeCriticality": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "riskReduction": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "effort": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    }
+  },
+  "required": [
+    "businessValue",
+    "timeCriticality",
+    "riskReduction",
+    "effort"
+  ],
+  "additionalProperties": false
+}
