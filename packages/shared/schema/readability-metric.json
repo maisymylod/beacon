@@ -1,0 +1,40 @@
+{
+  "$id": "https://github.com/maisymylod/beacon/schema/readability-metric.json",
+  "title": "readability-metric",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "fkGrade": {
+      "type": "number"
+    },
+    "sentenceCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "wordCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "syllableCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "maskedTokens": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "fkGrade",
+    "sentenceCount",
+    "wordCount",
+    "syllableCount",
+    "maskedTokens"
+  ],
+  "additionalProperties": false
+}

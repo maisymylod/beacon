@@ -1,0 +1,27 @@
+{
+  "$id": "https://github.com/maisymylod/beacon/schema/judge-score.json",
+  "title": "judge-score",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "tone": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "usefulness": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "rationale": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tone",
+    "usefulness",
+    "rationale"
+  ],
+  "additionalProperties": false
+}

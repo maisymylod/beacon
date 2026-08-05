@@ -1,0 +1,158 @@
+{
+  "$id": "https://github.com/maisymylod/beacon/schema/score-response.json",
+  "title": "score-response",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "engineVersion": {
+      "type": "string"
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "score": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "components": {
+                "type": "object",
+                "properties": {
+                  "businessValue": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10
+                  },
+                  "timeCriticality": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10
+                  },
+                  "riskReduction": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10
+                  },
+                  "effort": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10
+                  }
+                },
+                "required": [
+                  "businessValue",
+                  "timeCriticality",
+                  "riskReduction",
+                  "effort"
+                ],
+                "additionalProperties": false
+              },
+              "derived": {
+                "type": "object",
+                "properties": {
+                  "costOfDelay": {
+                    "type": "number"
+                  },
+                  "wsjfBase": {
+                    "type": "number"
+                  },
+                  "deadlineMultiplier": {
+                    "type": "number"
+                  },
+                  "daysUntilDue": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "costOfDelay",
+                  "wsjfBase",
+                  "deadlineMultiplier",
+                  "daysUntilDue"
+                ],
+                "additionalProperties": false
+              },
+              "contributions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "sharePct": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "value",
+                    "sharePct"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "deadlineUplift": {
+                "type": "number"
+              },
+              "inputSource": {
+                "type": "string",
+                "enum": [
+                  "derived",
+                  "override",
+                  "mixed"
+                ]
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "engineVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "total",
+              "components",
+              "derived",
+              "contributions",
+              "deadlineUplift",
+              "inputSource",
+              "reasons",
+              "engineVersion"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "score"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "engineVersion",
+    "results"
+  ],
+  "additionalProperties": false
+}
