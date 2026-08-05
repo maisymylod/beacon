@@ -19,15 +19,6 @@ export function createDb(url: string = requireDatabaseUrl()): Db {
 }
 
 /**
- * An isolated in-memory database. Each call is a fresh, empty instance, which is
- * what lets integration tests run in parallel without a shared file or a container.
- */
-export function createInMemoryDb(): Db {
-  const adapter = new PrismaBetterSqlite3({ url: ':memory:' })
-  return new PrismaClient({ adapter })
-}
-
-/**
  * SQLite defaults to a rollback journal, where a reader and a writer block each
  * other. WAL lets reads proceed during a write, which matters because ingest runs
  * batched transactions while the API is serving the triage board.

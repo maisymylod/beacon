@@ -1,3 +1,5 @@
+import { pathToFileURL } from 'node:url'
+
 import { bootstrapConfig } from '../config/env.js'
 import { connect, type Db } from './client.js'
 import { serializeJsonColumn } from './json.js'
@@ -28,12 +30,17 @@ export async function seed(
   db: Db,
   now: Date = new Date(),
 ): Promise<{ created: number; updated: number }> {
+  // One read for the whole set rather than a lookup per row. Nothing else writes
+  // during a seed, so a snapshot taken up front stays accurate.
+  const existingKeys = new Set(
+    (await db.signal.findMany({ select: { idempotencyKey: true } })).map((r) => r.idempotencyKey),
+  )
+
   let created = 0
   let updated = 0
 
   for (const spec of SEED_SIGNALS) {
     const idempotencyKey = mockIdempotencyKey(spec)
-    const existing = await db.signal.findUnique({ where: { idempotencyKey } })
 
     const data = {
       source: spec.source,
@@ -62,7 +69,7 @@ export async function seed(
       update: data,
     })
 
-    if (existing) updated += 1
+    if (existingKeys.has(idempotencyKey)) updated += 1
     else created += 1
   }
 
@@ -85,7 +92,11 @@ async function main(): Promise<void> {
 }
 
 // Only run when executed directly, so tests can import `seed` without side effects.
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL rather than string interpolation: a checkout under a path with a
+// space or a non-ASCII character produces a percent-encoded URL, and the naive
+// comparison would silently never match, turning `pnpm seed` into a no-op.
+const entryPoint = process.argv[1]
+if (entryPoint !== undefined && import.meta.url === pathToFileURL(entryPoint).href) {
   main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error)
     process.exitCode = 1
