@@ -27,6 +27,7 @@ export default tseslint.config(
           allowDefaultProject: [
             'vitest.config.ts',
             'apps/*/vitest.config.ts',
+            'apps/*/vite.config.ts',
             'packages/*/vitest.config.ts',
           ],
         },

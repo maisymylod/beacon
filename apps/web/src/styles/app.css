@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/inter-tight';
+
+/*
+ * Beacon as lighthouse: a cool, dark field with one warm signal colour.
+ *
+ * The accent is reserved for urgency and nothing else. A palette where the
+ * highlight colour also decorates headings and buttons teaches the reader to
+ * ignore it, and then the one place it matters does not register. Everything
+ * structural is slate; amber means "this has a deadline or it is broken".
+ *
+ * Severity uses a narrow ramp inside the same language rather than a competing
+ * rainbow, so a board of thirty rows reads as one surface.
+ */
+@theme {
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --font-sans: 'Inter Tight Variable', system-ui, sans-serif;
+
+  --color-ink-950: oklch(0.16 0.015 250);
+  --color-ink-900: oklch(0.21 0.017 250);
+  --color-ink-850: oklch(0.25 0.018 250);
+  --color-ink-800: oklch(0.3 0.019 250);
+  --color-ink-700: oklch(0.4 0.02 250);
+  --color-ink-500: oklch(0.58 0.018 250);
+  --color-ink-300: oklch(0.76 0.012 250);
+  --color-ink-100: oklch(0.92 0.008 250);
+  --color-ink-50: oklch(0.97 0.005 250);
+
+  /* The signal. Used for deadlines, overdue state, and alerts. Nothing else. */
+  --color-signal-600: oklch(0.62 0.16 62);
+  --color-signal-500: oklch(0.72 0.16 62);
+  --color-signal-400: oklch(0.8 0.13 66);
+
+  --color-calm-500: oklch(0.68 0.1 195);
+  --color-danger-500: oklch(0.62 0.2 22);
+}
+
+@layer base {
+  html {
+    background-color: var(--color-ink-950);
+    color: var(--color-ink-100);
+    font-family: var(--font-sans);
+    /* Numbers are compared column-to-column all over the triage board and the
+     * eval dashboard. Proportional digits make that comparison harder for no
+     * benefit. */
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.015em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-signal-500);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .panel {
+    background-color: var(--color-ink-900);
+    border: 1px solid var(--color-ink-800);
+    border-radius: 0.75rem;
+  }
+
+  .metric-bar {
+    height: 0.375rem;
+    border-radius: 9999px;
+    background-color: var(--color-ink-800);
+    overflow: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
