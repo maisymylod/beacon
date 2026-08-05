@@ -63,9 +63,12 @@ git clone https://github.com/maisymylod/beacon.git
 cd beacon
 cp .env.example .env
 pnpm install
-pnpm db:migrate
+pnpm db:deploy
 pnpm seed
 ```
+
+`db:deploy` applies the committed migrations. `db:migrate` is the one that _creates_ a
+migration and belongs in a schema change, not a first run.
 
 That is a complete install. It needs no API keys and starts no database server: storage is
 a single SQLite file, and the mock signal source provides a full week of realistic data.
