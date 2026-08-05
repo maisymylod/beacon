@@ -1,0 +1,97 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A second push to a branch makes the first run irrelevant.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: typecheck, lint, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # postinstall generates the Prisma client. It deliberately does not need a
+      # DATABASE_URL, so a clean checkout installs without any configuration.
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
+
+      # Integration tests build their own SQLite database per test from the
+      # committed migration SQL, so there is no service container to wait on.
+      - run: pnpm test
+
+  contract:
+    name: shared contract is up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # The committed JSON Schema is what the Python service asserts against. If it
+      # drifts from the zod schemas, the contract test on the other side starts
+      # checking something that is no longer true, so regenerating must be part of
+      # the change rather than an afterthought.
+      - run: pnpm schema:export
+      - name: fail if the exported schema differs from what is committed
+        run: |
+          if ! git diff --quiet -- packages/shared/schema; then
+            echo "The exported JSON Schema differs from the committed copy."
+            echo "Run 'pnpm schema:export' and commit the result."
+            git diff --stat -- packages/shared/schema
+            exit 1
+          fi
+
+  migrations:
+    name: migrations apply to a clean database
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Proves the committed migrations still build the schema from nothing, and that
+      # the seed is runnable. The unit tests replay migration SQL directly, which is
+      # not the same as the CLI applying it end to end.
+      - run: pnpm db:deploy
+        env:
+          DATABASE_URL: file:./ci.db
+      - run: pnpm seed
+        env:
+          DATABASE_URL: file:./ci.db
+
+  secret-scan:
+    name: secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: bash scripts/secret-scan.sh
