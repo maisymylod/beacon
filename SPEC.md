@@ -1,6 +1,8 @@
 # Beacon: technical specification
 
-Status: draft for review. No implementation code exists yet.
+Status: approved. Implementation is underway and tracked in [TODO.md](TODO.md); this
+document remains the reference for what is being built. Where the implementation has
+deliberately diverged, the divergence is noted inline.
 
 ## 1. Problem
 
@@ -120,6 +122,7 @@ The normalized unit. Everything ingested becomes one of these.
 | `project`         | String?        | Repo or service name                                                               |
 | `labelsJson`      | String         | JSON array                                                                         |
 | `severity`        | String?        | `critical` \| `high` \| `medium` \| `low`                                          |
+| `diffSize`        | Int?           | Lines changed where the source exposes it. Feeds the effort heuristic              |
 | `dueAt`           | DateTime?      | Drives deadline decay                                                              |
 | `sourceCreatedAt` | DateTime       |                                                                                    |
 | `sourceUpdatedAt` | DateTime       |                                                                                    |
