@@ -1,0 +1,258 @@
+// Beacon storage schema.
+//
+// SQLite, no server process. The constraints that follow from that choice are
+// handled deliberately rather than worked around silently:
+//
+//   * No native enums. Enum-like columns are TEXT and the authority for their
+//     contents is the zod union in @beacon/shared, validated at every boundary.
+//   * No array columns. List fields are JSON TEXT, always read back through a zod
+//     parse so a malformed row fails loudly instead of becoming `any`.
+//   * No case-insensitive collation. Search uses the explicit `titleLower` shadow
+//     column, maintained on write.
+//
+// See docs/adr/001-sqlite-over-a-database-server.md for the full argument.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// Prisma 7 removed `url` from the datasource block. The migrate-time connection
+// lives in prisma.config.ts, and the runtime client is constructed with an explicit
+// driver adapter in src/db/client.ts.
+datasource db {
+  provider = "sqlite"
+}
+
+/// The normalized unit. Everything ingested from any source becomes one of these.
+model Signal {
+  id             String @id @default(cuid())
+  source         String
+  sourceId       String
+  /// Derived from stable origin fields, never from ingest time, so a replayed
+  /// payload collides with the original instead of creating a duplicate.
+  idempotencyKey String @unique
+
+  kind       String
+  title      String
+  /// Shadow column for case-insensitive search. SQLite has no citext.
+  titleLower String
+  body       String?
+  url        String?
+  state      String
+  author     String?
+  project    String?
+  /// JSON array of label strings.
+  labelsJson String  @default("[]")
+  severity   String?
+  /// Lines changed, where the origin system exposes it. Feeds the effort heuristic.
+  diffSize   Int?
+
+  dueAt           DateTime?
+  sourceCreatedAt DateTime
+  sourceUpdatedAt DateTime
+  ingestedAt      DateTime  @default(now())
+
+  /// Original payload, retained solely so a dead letter can be replayed once the
+  /// underlying bug is fixed.
+  rawJson String
+
+  estimate SignalEstimate?
+  scores   Score[]
+
+  @@unique([source, sourceId])
+  @@index([dueAt])
+  @@index([state])
+  @@index([ingestedAt])
+  @@index([titleLower])
+}
+
+/// Human overrides of the derived scoring inputs.
+///
+/// Deliberately a separate table rather than nullable columns on Signal: a re-sync
+/// overwrites the Signal row wholesale, and someone's judgment must survive that.
+model SignalEstimate {
+  signalId String @id
+  signal   Signal @relation(fields: [signalId], references: [id], onDelete: Cascade)
+
+  businessValue   Float?
+  timeCriticality Float?
+  riskReduction   Float?
+  effort          Float?
+  note            String?
+  updatedAt       DateTime @updatedAt
+}
+
+/// A scoring snapshot, retained so a change in ordering can be explained after the fact.
+model Score {
+  id       String @id @default(cuid())
+  signalId String
+  signal   Signal @relation(fields: [signalId], references: [id], onDelete: Cascade)
+
+  businessValue   Float
+  timeCriticality Float
+  riskReduction   Float
+  effort          Float
+
+  costOfDelay        Float
+  wsjfBase           Float
+  deadlineMultiplier Float
+  total              Float
+
+  /// Full explainability payload: contributions, reasons, derived values.
+  breakdownJson String
+  /// derived | override | mixed
+  inputSource   String
+  engineVersion String
+  scoredAt      DateTime @default(now())
+
+  @@index([signalId, scoredAt])
+  @@index([total])
+}
+
+/// One attempt at pulling from a source. The persisted cursor is what makes an
+/// interrupted sync resumable instead of restarting or skipping a page.
+model SyncRun {
+  id     String @id @default(cuid())
+  source String
+
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  /// running | succeeded | failed | partial
+  status     String
+
+  cursor        String?
+  itemsSeen     Int     @default(0)
+  itemsIngested Int     @default(0)
+  itemsSkipped  Int     @default(0)
+  error         String?
+
+  @@index([source, startedAt])
+}
+
+/// Existence of a row is what makes webhook redelivery a no-op.
+model WebhookDelivery {
+  id         String @id @default(cuid())
+  deliveryId String @unique
+  source     String
+
+  receivedAt     DateTime @default(now())
+  signatureValid Boolean
+  outcome        String
+
+  @@index([source, receivedAt])
+}
+
+/// Nothing is silently dropped. Every pipeline failure lands here with its payload.
+model DeadLetter {
+  id     String @id @default(cuid())
+  source String
+  /// verify | normalize | persist | score
+  stage  String
+
+  payloadJson   String
+  error         String
+  attempts      Int       @default(1)
+  lastAttemptAt DateTime  @default(now())
+  resolvedAt    DateTime?
+
+  @@index([resolvedAt, lastAttemptAt])
+}
+
+model Digest {
+  id          String   @id @default(cuid())
+  periodStart DateTime
+  periodEnd   DateTime
+
+  /// Which prompt produced this. A digest in the database can always be traced
+  /// back to the exact template version that generated it.
+  promptVersion String
+  model         String
+  /// draft | sent
+  status        String   @default("draft")
+  createdAt     DateTime @default(now())
+
+  sections   DigestSection[]
+  deliveries Delivery[]
+
+  @@index([periodStart, periodEnd])
+}
+
+/// Sections are rows, not one blob of markdown. That is what makes regenerating a
+/// single section a real operation, and it lets a human edit survive regeneration
+/// of a neighbouring section.
+model DigestSection {
+  id       String @id @default(cuid())
+  digestId String
+  digest   Digest @relation(fields: [digestId], references: [id], onDelete: Cascade)
+
+  key     String
+  heading String
+  body    String
+  order   Int
+
+  /// JSON array of Signal ids this section's claims are grounded in.
+  signalIdsJson String  @default("[]")
+  editedByHuman Boolean @default(false)
+
+  @@unique([digestId, key])
+  @@index([digestId, order])
+}
+
+model Delivery {
+  id       String @id @default(cuid())
+  digestId String
+  digest   Digest @relation(fields: [digestId], references: [id], onDelete: Cascade)
+
+  /// slack | mock
+  channel      String
+  /// pending | sent | failed
+  status       String    @default("pending")
+  attempts     Int       @default(0)
+  responseJson String?
+  sentAt       DateTime?
+
+  @@index([digestId])
+}
+
+model EvalRun {
+  id            String @id @default(cuid())
+  promptVersion String
+  model         String
+  /// live | replay
+  mode          String
+
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  /// Aggregate metrics for the run.
+  summaryJson String
+
+  cases EvalCase[]
+
+  @@index([promptVersion, startedAt])
+}
+
+model EvalCase {
+  id        String  @id @default(cuid())
+  evalRunId String
+  evalRun   EvalRun @relation(fields: [evalRunId], references: [id], onDelete: Cascade)
+
+  scenarioId String
+
+  fkGrade       Float
+  jargonDensity Float
+  /// Exact matching against source signals. No model involved.
+  faithfulnessDeterministic Float
+  /// Model-assisted claim tracing. Null when the run did not include it.
+  faithfulnessClaimLevel    Float?
+  /// Reported but never CI-gating. See ADR-003.
+  judgeTone       Float?
+  judgeUsefulness Float?
+
+  passed       Boolean
+  failuresJson String @default("[]")
+  outputJson   String
+
+  @@unique([evalRunId, scenarioId])
+  @@index([evalRunId])
+}
