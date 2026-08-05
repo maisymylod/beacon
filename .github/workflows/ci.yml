@@ -150,6 +150,20 @@ jobs:
           fi
           pnpm eval
 
+  compose:
+    name: docker compose builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: validate the compose file
+        run: docker compose config >/dev/null
+
+      # Building the images is what catches the class of failure a config check
+      # cannot: a Dockerfile that copies the wrong paths, or an install step that
+      # works locally and not in a clean container.
+      - name: build every image
+        run: docker compose build
+
   secret-scan:
     name: secret scan
     runs-on: ubuntu-latest

@@ -152,18 +152,32 @@ Notes:
 
 ## Phase 6: integration, infra, docs
 
-- [ ] `DigestChannel` interface, Slack Block Kit transport, mock transport
-- [ ] `docker compose up` brings up the whole stack with seeded data
+- [x] `DigestChannel` interface, Slack Block Kit transport, mock transport
+- [x] `docker compose up` brings up the whole stack with seeded data
 - [x] GitHub Actions CI: typecheck, lint, format, vitest, contract drift, migrations,
       secret scan (pulled forward from the audit, since every phase until now was
       merging unverified)
-- [ ] Extend CI as the phases land: `pytest`, `eval --replay`, compose config validation
+- [x] Extend CI as the phases land: `pytest`, `eval --replay`, compose build
 - [x] README: architecture diagram, quickstart, why-these-tradeoffs
+- [x] Makefile: `make check` runs exactly what CI runs
 - [x] ADR-001 SQLite over a database server
 - [x] ADR-002 separate Python service for scoring
 - [x] ADR-003 prompt versioning, and why the judge metric informs but does not gate
 - [x] LICENSE and CONTRIBUTING
-- [ ] Verify: full stack up from clean clone, CI green
+- [x] Verify: `docker compose up` from a clean state, all three containers healthy, the
+      seeded board served through nginx at :8080, SPA deep links resolving, CI green
+
+Notes from phase 6:
+
+- The compose stack has no database container, because there is no database server. That
+  is ADR-001 showing up in the infrastructure.
+- Building the images caught three failures a `docker compose config` check never would:
+  the API image copies no web app but the root `tsc -b` referenced it, `--ignore-scripts`
+  skipped better-sqlite3's native binding, and the compiled entry point was at a different
+  path than the CMD assumed. CI now builds the images for that reason.
+- Prisma 7 carries an optional React peer that drags React 19 types into the graph and
+  collides with the pinned React 18. `pnpm.overrides` pins both `@types/react` and
+  `@types/react-dom`.
 
 The work-term denylist grep originally planned for CI is **dropped by design**. On a public
 repository, that file would enumerate the very terms it exists to exclude.

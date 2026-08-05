@@ -20,9 +20,14 @@ disagrees with it.
 harness that measures whether the output is actually readable and factually faithful to
 the signals it claims to summarise.
 
-> **Status: in progress.** Phase 1 of 6 is complete: the workspace, the shared contract
-> package, storage, and seeded data. Ingestion, scoring, the LLM layer, the frontend, and
-> the integrations are not built yet. `TODO.md` tracks what is done and what is not.
+> **Status: feature complete, with one gap.** All six phases are built: ingestion,
+> scoring, the LLM layer, the evaluation harness, the frontend, and the integrations.
+>
+> The one thing missing is a live evaluation run. The harness, the golden set, the metrics,
+> and all three prompt versions exist and are tested, but the measured numbers in
+> [`packages/prompts/CHANGELOG.md`](packages/prompts/CHANGELOG.md) are unfilled because no
+> Anthropic API key has been available to this repository. They are left empty rather than
+> filled with plausible values. See [Filling in the evaluation](#filling-in-the-evaluation).
 
 ## Architecture
 
@@ -56,28 +61,52 @@ assert its own models against, so the two languages cannot drift apart silently.
 
 ## Quickstart
 
-Requires Node 24 (see `.nvmrc`) and pnpm.
+The whole stack, seeded, in one command:
 
 ```bash
 git clone https://github.com/maisymylod/beacon.git
 cd beacon
-cp .env.example .env
-pnpm install
-pnpm db:deploy
-pnpm seed
+docker compose up
 ```
 
-`db:deploy` applies the committed migrations. `db:migrate` is the one that _creates_ a
-migration and belongs in a schema change, not a first run.
+Then open <http://localhost:8080>. That is a complete, working install: no API keys, no
+database server, and a full week of realistic data already loaded.
 
-That is a complete install. It needs no API keys and starts no database server: storage is
-a single SQLite file, and the mock signal source provides a full week of realistic data.
+### Running it without Docker
+
+Requires Node 24 (see `.nvmrc`), pnpm, and Python 3.14.
 
 ```bash
-pnpm test        # vitest across the workspace
-pnpm typecheck   # tsc project references
-pnpm lint        # eslint, type-checked, no-explicit-any as an error
+cp .env.example .env
+make setup          # install, migrate, seed, create the Python venv
+make scoring        # terminal 1
+make api            # terminal 2
+make web            # terminal 3
 ```
+
+`make setup` runs `db:deploy`, which applies the committed migrations. `db:migrate` is the
+one that _creates_ a migration and belongs in a schema change, not a first run.
+
+```bash
+make check   # typecheck, lint, format, and every test suite. What CI runs.
+make test    # vitest and pytest
+make eval    # replay recorded prompt evaluations
+```
+
+## Filling in the evaluation
+
+Everything except the recorded generations is in the repository. To produce them:
+
+```bash
+echo 'ANTHROPIC_API_KEY="sk-ant-..."' >> .env
+make scoring                  # the deterministic metrics live in the Python service
+pnpm eval --record --judge    # ~60 generations across three prompt versions
+pnpm eval                     # replay them and print the comparison table
+```
+
+That writes fixtures under `packages/prompts/fixtures/generations/` and fills in the table
+in [`packages/prompts/CHANGELOG.md`](packages/prompts/CHANGELOG.md). Digest generation and
+translation in the UI need the same key; everything else runs without one.
 
 ## Why these tradeoffs
 
@@ -129,11 +158,11 @@ human, not automatically.
 ## Repository layout
 
 ```
-apps/api            Fastify API, ingestion, Prisma, digest generation
-apps/web            React frontend                                     (phase 5)
-services/scoring    FastAPI scoring engine and text metrics            (phase 3)
+apps/api            Fastify API, ingestion, Prisma, digest generation, delivery
+apps/web            React frontend: triage, digest composer, eval dashboard
+services/scoring    FastAPI scoring engine and the deterministic text metrics
 packages/shared     zod schemas and JSON Schema export
-packages/prompts    versioned prompt templates and the eval harness    (phase 4)
+packages/prompts    versioned prompt templates and the eval harness
 docs/adr            architecture decision records
 SPEC.md             full technical specification
 TODO.md             running task list
