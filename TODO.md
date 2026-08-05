@@ -85,13 +85,23 @@ Notes:
 
 ## Phase 3: scoring service
 
-- [ ] FastAPI app, pydantic models generated from the shared contract
-- [ ] Derivation rule table (signal attributes to WSJF components)
-- [ ] WSJF core with deadline decay, as pure functions
-- [ ] Explainability payload: contributions, deadline uplift, reasons
-- [ ] Pairwise comparison endpoint
-- [ ] pytest: every boundary case and property test listed in SPEC section 6
-- [ ] Verify: `pytest` green, `ruff check` clean
+- [x] FastAPI app, pydantic models asserted against the shared contract
+- [x] Derivation rule table (signal attributes to WSJF components)
+- [x] WSJF core with deadline decay, as pure functions
+- [x] Explainability payload: contributions, deadline uplift, reasons
+- [x] Pairwise comparison endpoint
+- [x] `/queue` and `/queue/compare` on the API, wired to the engine
+- [x] pytest: every boundary case and property test listed in SPEC section 6
+- [x] Verify: 113 pytest green, `ruff` clean, 172 vitest green, live end-to-end run
+
+Notes:
+
+- **Python is pinned to 3.14, not 3.13.** This machine's Homebrew 3.13 returns an empty
+  `platform.mac_ver()`, which breaks pip's vendored truststore so it cannot install
+  anything at all. 3.14 works, so pinning it keeps local, Docker and CI identical, which
+  was the actual goal behind naming a version.
+- Scoring happens on read, not on ingest. The deadline term is a function of the current
+  time, so a score computed at ingest is wrong by the next morning.
 
 ## Phase 4: LLM layer and eval harness
 
