@@ -12,23 +12,33 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done, `[!]` blocked
 - [x] Settle open decisions with review (storage, repo visibility, Python version, LLM key)
 - [x] Write `SPEC.md`
 - [x] Write `TODO.md`
-- [~] **Awaiting review of `SPEC.md` before any implementation code is written**
+- [x] `SPEC.md` reviewed and approved
 
-Blocking questions raised in SPEC section 13: golden set size, derivation rule opinions,
-overdue saturation cap.
+Open questions from SPEC section 13 are still unanswered and are not blocking: golden set
+size, derivation rule opinions, overdue saturation cap. They come due in Phase 3 and 4.
 
 ---
 
 ## Phase 1: scaffold, contracts, storage
 
-- [ ] pnpm workspace, `tsconfig.base.json`, shared eslint and prettier config
-- [ ] `packages/shared`: zod schemas for every wire type, inferred TS types
-- [ ] JSON Schema export from zod, consumed by the Python service as pydantic models
-- [ ] Prisma schema (SQLite) covering every entity in SPEC section 4
-- [ ] WAL mode enabled, initial migration
-- [ ] Seed script: invented engineering org, deterministic fixture signals
-- [ ] `.env.example` complete, config parsed and validated by zod at boot
-- [ ] Verify: `pnpm typecheck`, `pnpm lint`, `pnpm test` all clean
+- [x] pnpm workspace, `tsconfig.base.json`, shared eslint and prettier config
+- [x] `packages/shared`: zod schemas for every wire type, inferred TS types
+- [x] JSON Schema export from zod (the Python side consumes it in Phase 3)
+- [x] Prisma schema (SQLite) covering every entity in SPEC section 4
+- [x] WAL mode enabled, initial migration
+- [x] Seed script: invented engineering org, deterministic fixture signals
+- [x] `.env.example` complete, config parsed and validated by zod at boot
+- [x] Verify: `pnpm typecheck`, `pnpm lint`, `pnpm test` all clean (57 tests)
+
+Decisions taken during the phase:
+
+- TypeScript pinned to **6.0.3**, not the 7.x on npm `latest`. TypeScript 7 is the native
+  port and typescript-eslint peers at `<6.1.0`, so 7.x would leave the repo unable to lint.
+  TypeScript 6 also stopped auto-including `@types`, so `types` is now explicit.
+- `diffSize` added to `Signal` as a first-class normalized field rather than something the
+  scoring service digs out of `rawJson` later.
+- `DATABASE_URL` is validated to be a `file:` URL, so pointing Beacon at a database server
+  is a startup failure rather than a silent connection.
 
 ## Phase 2: ingestion
 
